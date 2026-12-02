@@ -32,8 +32,9 @@ AudioPluginAudioProcessor::AudioPluginAudioProcessor()
                      #endif
                        ),
        parameters(*this, nullptr, "parameters", createParameterLayout()),
-       leftWah(FILTER_MIN_FREQ, FILTER_MAX_FREQ),
-       rightWah(FILTER_MIN_FREQ, FILTER_MAX_FREQ)
+       autoWahs {
+        AutoWah<float>(FILTER_MIN_FREQ, FILTER_MAX_FREQ),
+        AutoWah<float>(FILTER_MIN_FREQ, FILTER_MAX_FREQ)}
 {
     /* Add parameter listeners */
     parameters.addParameterListener("Envelope Follower Attack", this);
@@ -118,9 +119,10 @@ void AudioPluginAudioProcessor::prepareToPlay (double sampleRate, int samplesPer
 {
     juce::ignoreUnused (samplesPerBlock);
 
-    /* Prepare the L & R autowah objects */
-    leftWah.prepare(sampleRate);
-    rightWah.prepare(sampleRate);
+    for (auto& wah : autoWahs)
+    {
+        wah.prepare(sampleRate);
+    }
 
     /* Update initial autowah settings */
     updateAllWahSettings();
@@ -150,6 +152,9 @@ bool AudioPluginAudioProcessor::isBusesLayoutSupported (const BusesLayout& layou
         return false;
    #endif
 
+   if (layouts.getMainInputChannels() != layouts.getMainOutputChannels())
+        return false;
+
     return true;
   #endif
 }
@@ -160,30 +165,13 @@ void AudioPluginAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     juce::ignoreUnused (midiMessages);
 
     juce::ScopedNoDenormals noDenormals;
-    auto totalNumInputChannels  = getTotalNumInputChannels();
-    auto totalNumOutputChannels = getTotalNumOutputChannels();
 
-    // In case we have more outputs than inputs, this code clears any output
-    // channels that didn't contain input data, (because these aren't
-    // guaranteed to be empty - they may contain garbage).
-    // This is here to avoid people getting screaming feedback
-    // when they first compile a plugin, but obviously you don't need to keep
-    // this code if your algorithm always overwrites all the output channels.
-    for (auto i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
-        buffer.clear (i, 0, buffer.getNumSamples());
-
-    /* Obtain The Left And Right Audio Data Pointers. In the case of mono, only the
-       left channel is going to be playing. It is expected that the host is calling
-       the prepareToPlay function when changing the bus layout. */
-    float* leftChannel = buffer.getWritePointer(0);
-    float* rightChannel = (buffer.getNumChannels() > 1) ? buffer.getWritePointer(1) : nullptr;
-
-    for (int i = 0;i < buffer.getNumSamples();i++)
+    for (int i = 0; i < buffer.getNumSamples(); i++)
     {
-        buffer.setSample(0, i, leftWah.process(leftChannel[i]));
-        if (rightChannel != nullptr)
+        for (int chan = 0; chan < buffer.getNumChannels(); chan++)
         {
-            buffer.setSample(1, i, rightWah.process(rightChannel[i]));
+            auto inSample = buffer.getWritePointer(chan)[i];
+            buffer.setSample(chan, i, autoWahs[static_cast<size_t>(chan)].process(inSample));
         }
     }
 }
@@ -286,8 +274,10 @@ void AudioPluginAudioProcessor::updateAllWahSettings()
     wahSettings.filtRes = parameters.getRawParameterValue("Filter Renonance")->load();
     wahSettings.filterType = static_cast<filters_t>(parameters.getRawParameterValue("Filter Type")->load());
 
-    leftWah.updateSettings(wahSettings);
-    rightWah.updateSettings(wahSettings);
+    for (auto& wah : autoWahs)
+    {
+        wah.updateSettings(wahSettings);
+    }
 }
 
 //==============================================================================
@@ -296,37 +286,49 @@ void AudioPluginAudioProcessor::parameterChanged(const juce::String& parameterID
 {
     if (parameterID == "Envelope Follower Attack")
     {
-        leftWah.updateEnvAttack(newValue);
-        rightWah.updateEnvAttack(newValue);
+        for (auto& wah : autoWahs)
+        {
+            wah.updateEnvAttack(newValue);
+        }
     }
     else if (parameterID == "Envelope Follower Decay")
     {
-        leftWah.updateEnvDecay(newValue);
-        rightWah.updateEnvDecay(newValue);
+        for (auto& wah : autoWahs)
+        {
+            wah.updateEnvDecay(newValue);
+        }
     }
     else if (parameterID == "Envelope Follower Amount")
     {
-        leftWah.updateEnvAmount(newValue);
-        rightWah.updateEnvAmount(newValue);
+        for (auto& wah : autoWahs)
+        {
+            wah.updateEnvAmount(newValue);
+        }
     }
     else if (parameterID == "Filter Center Frequency")
     {
-        leftWah.updateFiltFreq(newValue);
-        rightWah.updateFiltFreq(newValue);
+        for (auto& wah : autoWahs)
+        {
+            wah.updateFiltFreq(newValue);
+        }
     }
     else if (parameterID == "Filter Renonance")
     {
-        leftWah.updateFiltRes(newValue);
-        rightWah.updateFiltRes(newValue);
+        for (auto& wah : autoWahs)
+        {
+            wah.updateFiltRes(newValue);
+        }
     }
     if (parameterID == "Filter Type")
     {
-        leftWah.updateFilterType((filters_t)newValue);
-        rightWah.updateFilterType((filters_t)newValue);
+        for (auto& wah : autoWahs)
+        {
+            wah.updateFilterType((filters_t)newValue);
+        }
     }
 }
 
 AutoWah<float>& AudioPluginAudioProcessor::getWahFilter()
 {
-    return leftWah;
+    return autoWahs[0];
 }
