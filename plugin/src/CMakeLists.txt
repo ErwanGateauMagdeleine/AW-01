@@ -94,6 +94,8 @@ juce_add_binary_data(
     gui/Orbitron-Regular.ttf
 )
 
+set_property(TARGET "${PROJECT_NAME}" PROPERTY COMPILE_WARNING_AS_ERROR ON)
+
 target_link_libraries("${PROJECT_NAME}"
     PRIVATE
     ${JUCE_DEPENDENCIES}

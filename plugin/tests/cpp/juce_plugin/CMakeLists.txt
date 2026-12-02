@@ -41,6 +41,8 @@ target_include_directories(juce_pluginTests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../JUCE/modules
 )
 
+set_property(TARGET juce_pluginTests PROPERTY COMPILE_WARNING_AS_ERROR ON)
+
 target_compile_definitions(juce_pluginTests PRIVATE
     JUCE_UNIT_TESTS=1
     JucePlugin_Name="TEST"
