@@ -21,10 +21,10 @@
 FilterComponent::FilterComponent(juce::AudioProcessorValueTreeState& parameters, AutoWah<float>& wah) :
     freqSlider("Cutoff"),
     resSlider("Res"),
+    filterSelector(*parameters.getParameter("Filter Type")),
     freqAttachment(parameters, "Filter Center Frequency", freqSlider),
     resAttachment(parameters, "Filter Renonance", resSlider),
-    screen(wah),
-    filterSelector(*parameters.getParameter("Filter Type"))
+    screen(wah)
 {
     for (auto* s : { &freqSlider, &resSlider })
     {
