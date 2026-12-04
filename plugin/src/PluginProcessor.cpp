@@ -37,12 +37,12 @@ AudioPluginAudioProcessor::AudioPluginAudioProcessor()
         AutoWah<float>(FILTER_MIN_FREQ, FILTER_MAX_FREQ)}
 {
     /* Add parameter listeners */
-    parameters.addParameterListener("Envelope Follower Attack", this);
-    parameters.addParameterListener("Envelope Follower Decay", this);
-    parameters.addParameterListener("Envelope Follower Amount", this);
-    parameters.addParameterListener("Filter Resonance", this);
-    parameters.addParameterListener("Filter Center Frequency", this);
-    parameters.addParameterListener("Filter Type", this);
+    parameters.addParameterListener(ParameterIDs::envAttack, this);
+    parameters.addParameterListener(ParameterIDs::envDecay, this);
+    parameters.addParameterListener(ParameterIDs::envAmount, this);
+    parameters.addParameterListener(ParameterIDs::filterRes, this);
+    parameters.addParameterListener(ParameterIDs::filterFreq, this);
+    parameters.addParameterListener(ParameterIDs::filterType, this);
 }
 
 AudioPluginAudioProcessor::~AudioPluginAudioProcessor()
@@ -219,20 +219,20 @@ juce::AudioProcessorValueTreeState::ParameterLayout AudioPluginAudioProcessor::c
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
 
     /* Envelope follower parameters */
-    layout.add(std::make_unique<juce::AudioParameterFloat>("Envelope Follower Attack",
-                                                           "Envelope Follower Attack",
+    layout.add(std::make_unique<juce::AudioParameterFloat>(ParameterIDs::envAttack,
+                                                           ParameterIDs::envAttack,
                                                            juce::NormalisableRange<float>(0.1f, 5000.0f, 0.1f, 0.5f),
                                                            100.0f
                                                           ));
 
-    layout.add(std::make_unique<juce::AudioParameterFloat>("Envelope Follower Decay",
-                                                           "Envelope Follower Decay",
+    layout.add(std::make_unique<juce::AudioParameterFloat>(ParameterIDs::envDecay,
+                                                           ParameterIDs::envDecay,
                                                            juce::NormalisableRange<float>(10.0f, 2000.0f, 0.1f, 0.5f),
                                                            500.0f
                                                           ));
 
-    layout.add(std::make_unique<juce::AudioParameterFloat>("Envelope Follower Amount",
-                                                           "Envelope Follower Amount",
+    layout.add(std::make_unique<juce::AudioParameterFloat>(ParameterIDs::envAmount,
+                                                           ParameterIDs::envAmount,
                                                            /* Ensure that the skewing amount is in the middle. */
                                                            []{
                                                                juce::NormalisableRange<float> r(-20.0f, 20.0f, 1.0f);
@@ -243,20 +243,20 @@ juce::AudioProcessorValueTreeState::ParameterLayout AudioPluginAudioProcessor::c
                                                           ));
 
     /* Filter parameters */
-    layout.add(std::make_unique<juce::AudioParameterFloat>("Filter Center Frequency",
-                                                           "Filter Center Frequency",
+    layout.add(std::make_unique<juce::AudioParameterFloat>(ParameterIDs::filterFreq,
+                                                           ParameterIDs::filterFreq,
                                                            juce::NormalisableRange<float>(FILTER_MIN_FREQ, FILTER_MAX_FREQ, 1.0f, 0.5f),
                                                            1000.0f
                                                           ));
 
-    layout.add(std::make_unique<juce::AudioParameterFloat>("Filter Resonance",
-                                                           "Filter Resonance",
+    layout.add(std::make_unique<juce::AudioParameterFloat>(ParameterIDs::filterRes,
+                                                           ParameterIDs::filterRes,
                                                            juce::NormalisableRange<float>(0.1f, 5.0f, 0.01f, 0.5f),
                                                            0.7f
                                                           ));
 
-    layout.add(std::make_unique<juce::AudioParameterFloat>("Filter Type",
-                                                           "Filter Type",
+    layout.add(std::make_unique<juce::AudioParameterFloat>(ParameterIDs::filterType,
+                                                           ParameterIDs::filterType,
                                                            juce::NormalisableRange<float>(0.0f, 2.0f),
                                                            0.0f
                                                           ));
@@ -267,12 +267,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout AudioPluginAudioProcessor::c
 //==============================================================================
 void AudioPluginAudioProcessor::updateAllWahSettings()
 {
-    wahSettings.envAttack = parameters.getRawParameterValue("Envelope Follower Attack")->load();
-    wahSettings.envDecay = parameters.getRawParameterValue("Envelope Follower Decay")->load();
-    wahSettings.envAmnt = parameters.getRawParameterValue("Envelope Follower Amount")->load();
-    wahSettings.filtFreq = parameters.getRawParameterValue("Filter Center Frequency")->load();
-    wahSettings.filtRes = parameters.getRawParameterValue("Filter Resonance")->load();
-    wahSettings.filterType = static_cast<filters_t>(parameters.getRawParameterValue("Filter Type")->load());
+    wahSettings.envAttack = parameters.getRawParameterValue(ParameterIDs::envAttack)->load();
+    wahSettings.envDecay = parameters.getRawParameterValue(ParameterIDs::envDecay)->load();
+    wahSettings.envAmnt = parameters.getRawParameterValue(ParameterIDs::envAmount)->load();
+    wahSettings.filtFreq = parameters.getRawParameterValue(ParameterIDs::filterFreq)->load();
+    wahSettings.filtRes = parameters.getRawParameterValue(ParameterIDs::filterRes)->load();
+    wahSettings.filterType = static_cast<filters_t>(
+        parameters.getRawParameterValue(ParameterIDs::filterType)->load());
 
     for (auto& wah : autoWahs)
     {
@@ -284,42 +285,42 @@ void AudioPluginAudioProcessor::updateAllWahSettings()
 
 void AudioPluginAudioProcessor::parameterChanged(const juce::String& parameterID, float newValue)
 {
-    if (parameterID == "Envelope Follower Attack")
+    if (parameterID == ParameterIDs::envAttack)
     {
         for (auto& wah : autoWahs)
         {
             wah.updateEnvAttack(newValue);
         }
     }
-    else if (parameterID == "Envelope Follower Decay")
+    else if (parameterID == ParameterIDs::envDecay)
     {
         for (auto& wah : autoWahs)
         {
             wah.updateEnvDecay(newValue);
         }
     }
-    else if (parameterID == "Envelope Follower Amount")
+    else if (parameterID == ParameterIDs::envAmount)
     {
         for (auto& wah : autoWahs)
         {
             wah.updateEnvAmount(newValue);
         }
     }
-    else if (parameterID == "Filter Center Frequency")
+    else if (parameterID == ParameterIDs::filterFreq)
     {
         for (auto& wah : autoWahs)
         {
             wah.updateFiltFreq(newValue);
         }
     }
-    else if (parameterID == "Filter Resonance")
+    else if (parameterID == ParameterIDs::filterRes)
     {
         for (auto& wah : autoWahs)
         {
             wah.updateFiltRes(newValue);
         }
     }
-    if (parameterID == "Filter Type")
+    if (parameterID == ParameterIDs::filterType)
     {
         for (auto& wah : autoWahs)
         {

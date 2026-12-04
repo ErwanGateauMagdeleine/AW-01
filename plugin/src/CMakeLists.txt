@@ -50,6 +50,7 @@ juce_generate_juce_header("${PROJECT_NAME}")
 set(SourceFiles
     PluginEditor.h
     PluginProcessor.h
+    ParameterIDs.h
     PluginEditor.cpp
     PluginProcessor.cpp
     gui/customLookAndFeel.h

@@ -18,6 +18,7 @@
 #include <catch2/catch_all.hpp>
 #include <catch2/catch_approx.hpp>
 #include "PluginEditor.h"
+#include "ParameterIDs.h"
 
 TEST_CASE("Processor state saves and restores correctly", "[state]")
 {
@@ -26,20 +27,20 @@ TEST_CASE("Processor state saves and restores correctly", "[state]")
     AudioPluginAudioProcessor processor;
 
     /* Set params */
-    processor.parameters.getParameter("Envelope Follower Attack")->setValueNotifyingHost(0.8f);
-    REQUIRE(processor.parameters.getParameter("Envelope Follower Attack")->getValue() == Catch::Approx(0.8).margin(0.05f));
+    processor.parameters.getParameter(ParameterIDs::envAttack)->setValueNotifyingHost(0.8f);
+    REQUIRE(processor.parameters.getParameter(ParameterIDs::envAttack)->getValue() == Catch::Approx(0.8).margin(0.05f));
 
-    processor.parameters.getParameter("Envelope Follower Decay")->setValueNotifyingHost(0.8f);
-    REQUIRE(processor.parameters.getParameter("Envelope Follower Decay")->getValue() == Catch::Approx(0.8).margin(0.05f));
+    processor.parameters.getParameter(ParameterIDs::envDecay)->setValueNotifyingHost(0.8f);
+    REQUIRE(processor.parameters.getParameter(ParameterIDs::envDecay)->getValue() == Catch::Approx(0.8).margin(0.05f));
 
-    processor.parameters.getParameter("Envelope Follower Amount")->setValueNotifyingHost(0.8f);
-    REQUIRE(processor.parameters.getParameter("Envelope Follower Amount")->getValue() == Catch::Approx(0.8).margin(0.05f));
+    processor.parameters.getParameter(ParameterIDs::envAmount)->setValueNotifyingHost(0.8f);
+    REQUIRE(processor.parameters.getParameter(ParameterIDs::envAmount)->getValue() == Catch::Approx(0.8).margin(0.05f));
 
-    processor.parameters.getParameter("Filter Center Frequency")->setValueNotifyingHost(0.8f);
-    REQUIRE(processor.parameters.getParameter("Filter Center Frequency")->getValue() == Catch::Approx(0.8).margin(0.05f));
+    processor.parameters.getParameter(ParameterIDs::filterFreq)->setValueNotifyingHost(0.8f);
+    REQUIRE(processor.parameters.getParameter(ParameterIDs::filterFreq)->getValue() == Catch::Approx(0.8).margin(0.05f));
     
-    processor.parameters.getParameter("Filter Resonance")->setValueNotifyingHost(0.8f);
-    REQUIRE(processor.parameters.getParameter("Filter Resonance")->getValue() == Catch::Approx(0.8).margin(0.05f));
+    processor.parameters.getParameter(ParameterIDs::filterRes)->setValueNotifyingHost(0.8f);
+    REQUIRE(processor.parameters.getParameter(ParameterIDs::filterRes)->getValue() == Catch::Approx(0.8).margin(0.05f));
 
     /* Save the state */
     juce::MemoryBlock state;
@@ -47,30 +48,30 @@ TEST_CASE("Processor state saves and restores correctly", "[state]")
     REQUIRE(state.getSize() > 0);
 
     /* Change parameters to a different value */
-    processor.parameters.getParameter("Envelope Follower Attack")->setValueNotifyingHost(0.1f);
-    REQUIRE(processor.parameters.getParameter("Envelope Follower Attack")->getValue() == Catch::Approx(0.1).margin(0.05f));
+    processor.parameters.getParameter(ParameterIDs::envAttack)->setValueNotifyingHost(0.1f);
+    REQUIRE(processor.parameters.getParameter(ParameterIDs::envAttack)->getValue() == Catch::Approx(0.1).margin(0.05f));
 
-    processor.parameters.getParameter("Envelope Follower Decay")->setValueNotifyingHost(0.1f);
-    REQUIRE(processor.parameters.getParameter("Envelope Follower Decay")->getValue() == Catch::Approx(0.1).margin(0.05f));
+    processor.parameters.getParameter(ParameterIDs::envDecay)->setValueNotifyingHost(0.1f);
+    REQUIRE(processor.parameters.getParameter(ParameterIDs::envDecay)->getValue() == Catch::Approx(0.1).margin(0.05f));
 
-    processor.parameters.getParameter("Envelope Follower Amount")->setValueNotifyingHost(0.1f);
-    REQUIRE(processor.parameters.getParameter("Envelope Follower Amount")->getValue() == Catch::Approx(0.1).margin(0.05f));
+    processor.parameters.getParameter(ParameterIDs::envAmount)->setValueNotifyingHost(0.1f);
+    REQUIRE(processor.parameters.getParameter(ParameterIDs::envAmount)->getValue() == Catch::Approx(0.1).margin(0.05f));
 
-    processor.parameters.getParameter("Filter Center Frequency")->setValueNotifyingHost(0.1f);
-    REQUIRE(processor.parameters.getParameter("Filter Center Frequency")->getValue() == Catch::Approx(0.1).margin(0.05f));
+    processor.parameters.getParameter(ParameterIDs::filterFreq)->setValueNotifyingHost(0.1f);
+    REQUIRE(processor.parameters.getParameter(ParameterIDs::filterFreq)->getValue() == Catch::Approx(0.1).margin(0.05f));
     
-    processor.parameters.getParameter("Filter Resonance")->setValueNotifyingHost(0.1f);
-    REQUIRE(processor.parameters.getParameter("Filter Resonance")->getValue() == Catch::Approx(0.1).margin(0.05f));
+    processor.parameters.getParameter(ParameterIDs::filterRes)->setValueNotifyingHost(0.1f);
+    REQUIRE(processor.parameters.getParameter(ParameterIDs::filterRes)->getValue() == Catch::Approx(0.1).margin(0.05f));
 
     /* Restore state */
     processor.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
 
     /* Check that the value is properly restored */
-    REQUIRE(processor.parameters.getParameter("Envelope Follower Attack")->getValue() == Catch::Approx(0.8).margin(0.05f));
-    REQUIRE(processor.parameters.getParameter("Envelope Follower Decay")->getValue() == Catch::Approx(0.8).margin(0.05f));
-    REQUIRE(processor.parameters.getParameter("Envelope Follower Amount")->getValue() == Catch::Approx(0.8).margin(0.05f));
-    REQUIRE(processor.parameters.getParameter("Filter Center Frequency")->getValue() == Catch::Approx(0.8).margin(0.05f));
-    REQUIRE(processor.parameters.getParameter("Filter Resonance")->getValue() == Catch::Approx(0.8).margin(0.05f));
+    REQUIRE(processor.parameters.getParameter(ParameterIDs::envAttack)->getValue() == Catch::Approx(0.8).margin(0.05f));
+    REQUIRE(processor.parameters.getParameter(ParameterIDs::envDecay)->getValue() == Catch::Approx(0.8).margin(0.05f));
+    REQUIRE(processor.parameters.getParameter(ParameterIDs::envAmount)->getValue() == Catch::Approx(0.8).margin(0.05f));
+    REQUIRE(processor.parameters.getParameter(ParameterIDs::filterFreq)->getValue() == Catch::Approx(0.8).margin(0.05f));
+    REQUIRE(processor.parameters.getParameter(ParameterIDs::filterRes)->getValue() == Catch::Approx(0.8).margin(0.05f));
 }
 
 TEST_CASE("Filter Selection Buttons are mutually exclusive at startup", "[params]")

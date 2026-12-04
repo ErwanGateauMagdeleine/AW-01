@@ -19,6 +19,17 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "dsp/AutoWah.h"
+#include "ParameterIDs.h"
+
+enum class SmoothedParameter
+{
+    envAttack,
+    envDecay,
+    envAmount,
+    filterFreq,
+    filterRes,
+    count
+};
 
 class AudioPluginAudioProcessor : public juce::AudioProcessor,
                                   public juce::AudioProcessorValueTreeState::Listener

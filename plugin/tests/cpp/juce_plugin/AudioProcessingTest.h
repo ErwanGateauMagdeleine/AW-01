@@ -19,6 +19,7 @@
 #include <numbers>
 #include <span>
 #include "PluginProcessor.h"
+#include "ParameterIDs.h"
 
 static juce::AudioBuffer<float> monoToStereo(const std::vector<float>& mono)
 {
@@ -57,7 +58,7 @@ TEST_CASE("Matching outputs", "[process]")
     /* Initialize the Plugin Processor */
     processor.prepareToPlay(sampleRate, samplesPerBlock);
 
-    auto * param = processor.parameters.getParameter("Envelope Follower Amount");
+    auto * param = processor.parameters.getParameter(ParameterIDs::envAmount);
     param->setValueNotifyingHost(param->convertTo0to1(5.0f));
 
     /* Initialize the AutoWah */
