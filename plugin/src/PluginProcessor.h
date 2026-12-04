@@ -63,9 +63,11 @@ public:
 private:
 
     void updateAllWahSettings();
+    static constexpr int kMaxNumChannels = 2; /* At max, the plugin is stereo */
 
     autoWahSettings<float> wahSettings;
-    AutoWah<float> leftWah, rightWah;
+
+    std::array<AutoWah<float>, kMaxNumChannels> autoWahs;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AudioPluginAudioProcessor)
 };

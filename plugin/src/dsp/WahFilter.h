@@ -38,8 +38,7 @@ typedef enum filters
 {
     LPF,
     BPF,
-    HPF,
-    NUM_FILTERS
+    HPF
 } filters_t;
 
 /** Enumeration of the filter state */

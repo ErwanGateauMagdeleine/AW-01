@@ -141,7 +141,11 @@ void customLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y, int wi
                                          float sliderPos, float rotaryStartAngle, float rotaryEndAngle,
                                          juce::Slider& slider)
 {
-    juce::Rectangle knobArea(x, y, width, height);
+    juce::Rectangle<float> knobArea(static_cast<float>(x),
+                                    static_cast<float>(y),
+                                    static_cast<float>(width),
+                                    static_cast<float>(height));
+
     auto textArea = knobArea.removeFromBottom(15);
 
     juce::Point center(knobArea.getX() + knobArea.getWidth()  / 2.0f, knobArea.getY() + knobArea.getHeight() / 2.0f);
@@ -250,8 +254,9 @@ void customLookAndFeel::drawButtonBackground(juce::Graphics& g, juce::Button& bu
     {
         for (int i = 0; i < 3; i++)
         {
+            const auto r = ledRadius * static_cast<float>(i);
             g.setColour(findColour(colourScheme::buttonActiveFillColourId).withAlpha(0.05f));
-            g.fillEllipse(ledX - ledRadius * i, ledY - ledRadius * i, 2.0f * ledRadius * i, 2.0f * ledRadius * i);
+            g.fillEllipse(ledX - r, ledY - r, 2.0f * r, 2.0f * r);
         }
         g.setColour(findColour(colourScheme::ledActiveFillColourId));
     }
@@ -267,7 +272,6 @@ void customLookAndFeel::drawButtonText(juce::Graphics& g, juce::TextButton& butt
     bool active = button.getToggleState();
     auto bounds = button.getLocalBounds();
     bounds.removeFromLeft(20);
-    juce::Colour colour;
 
     if (active)
     {
