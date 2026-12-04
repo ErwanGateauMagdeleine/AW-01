@@ -21,6 +21,25 @@
 #define FILTER_MIN_FREQ (50.0f)
 #define FILTER_MAX_FREQ (15000.0f)
 
+struct SmoothedParameterBinding
+{
+    const char* id;
+    PluginDSP::SmoothedParameter smoother;
+    void (*apply)(AutoWah<float>&, float);
+};
+
+constexpr std::array<SmoothedParameterBinding, static_cast<size_t>(PluginDSP::SmoothedParameter::count)> smoothedBindings {{
+        { ParameterIDs::envAttack, PluginDSP::SmoothedParameter::envAttack, [](AutoWah<float>& wah, float v) { wah.updateEnvAttack(v); }},
+        { ParameterIDs::envDecay, PluginDSP::SmoothedParameter::envDecay, [](AutoWah<float>& wah, float v) { wah.updateEnvDecay(v); } },
+        { ParameterIDs::envAmount, PluginDSP::SmoothedParameter::envAmount, [](AutoWah<float>& wah, float v) { wah.updateEnvAmount(v); } },
+        { ParameterIDs::filterFreq, PluginDSP::SmoothedParameter::filterFreq, [](AutoWah<float>& wah, float v) { wah.updateFiltFreq(v); } },
+        { ParameterIDs::filterRes, PluginDSP::SmoothedParameter::filterRes, [](AutoWah<float>& wah, float v) { wah.updateFiltRes(v); } }}};
+
+PluginDSP::LinearSmoother& AudioPluginAudioProcessor::smootherFor(PluginDSP::SmoothedParameter parameter)
+{
+    return smoothers[static_cast<std::size_t>(parameter)];
+}
+
 //==============================================================================
 AudioPluginAudioProcessor::AudioPluginAudioProcessor()
      : AudioProcessor (BusesProperties()
@@ -126,6 +145,11 @@ void AudioPluginAudioProcessor::prepareToPlay (double sampleRate, int samplesPer
 
     /* Update initial autowah settings */
     updateAllWahSettings();
+
+    for (auto& smoother : smoothers)
+    {
+        smoother.reset(sampleRate, kSmoothingTime);
+    }
 }
 
 void AudioPluginAudioProcessor::releaseResources()
@@ -159,6 +183,33 @@ bool AudioPluginAudioProcessor::isBusesLayoutSupported (const BusesLayout& layou
   #endif
 }
 
+void AudioPluginAudioProcessor::updateSmoothedParametersTargetValue()
+{
+    for (auto& binding : smoothedBindings)
+    {
+        const auto value = parameters.getRawParameterValue(binding.id)->load();
+        auto& smoother = smootherFor(binding.smoother);
+        smoother.setTargetValue(value);
+    }
+}
+
+void AudioPluginAudioProcessor::updateSmoothedParameters()
+{
+    for (auto& binding : smoothedBindings)
+    {
+        auto& smoother = smootherFor(binding.smoother);
+
+        if (smoother.isSmoothing())
+        {
+            auto val = smoother.getNextValue();
+            for (auto& wah : autoWahs)
+            {
+                binding.apply(wah, val);
+            }
+        }
+    }
+}
+
 void AudioPluginAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                                               juce::MidiBuffer& midiMessages)
 {
@@ -166,8 +217,12 @@ void AudioPluginAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
 
     juce::ScopedNoDenormals noDenormals;
 
+    updateSmoothedParametersTargetValue();
+
     for (int i = 0; i < buffer.getNumSamples(); i++)
     {
+        updateSmoothedParameters();
+
         for (int chan = 0; chan < buffer.getNumChannels(); chan++)
         {
             auto inSample = buffer.getWritePointer(chan)[i];
@@ -267,13 +322,21 @@ juce::AudioProcessorValueTreeState::ParameterLayout AudioPluginAudioProcessor::c
 //==============================================================================
 void AudioPluginAudioProcessor::updateAllWahSettings()
 {
-    wahSettings.envAttack = parameters.getRawParameterValue(ParameterIDs::envAttack)->load();
-    wahSettings.envDecay = parameters.getRawParameterValue(ParameterIDs::envDecay)->load();
-    wahSettings.envAmnt = parameters.getRawParameterValue(ParameterIDs::envAmount)->load();
-    wahSettings.filtFreq = parameters.getRawParameterValue(ParameterIDs::filterFreq)->load();
-    wahSettings.filtRes = parameters.getRawParameterValue(ParameterIDs::filterRes)->load();
-    wahSettings.filterType = static_cast<filters_t>(
-        parameters.getRawParameterValue(ParameterIDs::filterType)->load());
+    const auto initialiseSmoother = [this](PluginDSP::SmoothedParameter parameter, const char* id)
+    {
+        const auto value = parameters.getRawParameterValue(id)->load();
+        auto& smoother = smootherFor(parameter);
+        smoother.setCurrentAndTargetValue(value);
+
+        return smoother.getCurrentValue();
+    };
+
+    wahSettings.envAttack = initialiseSmoother(PluginDSP::SmoothedParameter::envAttack, ParameterIDs::envAttack);
+    wahSettings.envDecay = initialiseSmoother(PluginDSP::SmoothedParameter::envDecay, ParameterIDs::envDecay);
+    wahSettings.envAmnt = initialiseSmoother(PluginDSP::SmoothedParameter::envAmount, ParameterIDs::envAmount);
+    wahSettings.filtFreq = initialiseSmoother(PluginDSP::SmoothedParameter::filterFreq, ParameterIDs::filterFreq);
+    wahSettings.filtRes = initialiseSmoother(PluginDSP::SmoothedParameter::filterRes, ParameterIDs::filterRes);
+    wahSettings.filterType = static_cast<filters_t>(parameters.getRawParameterValue(ParameterIDs::filterType)->load());
 
     for (auto& wah : autoWahs)
     {
@@ -285,41 +348,6 @@ void AudioPluginAudioProcessor::updateAllWahSettings()
 
 void AudioPluginAudioProcessor::parameterChanged(const juce::String& parameterID, float newValue)
 {
-    if (parameterID == ParameterIDs::envAttack)
-    {
-        for (auto& wah : autoWahs)
-        {
-            wah.updateEnvAttack(newValue);
-        }
-    }
-    else if (parameterID == ParameterIDs::envDecay)
-    {
-        for (auto& wah : autoWahs)
-        {
-            wah.updateEnvDecay(newValue);
-        }
-    }
-    else if (parameterID == ParameterIDs::envAmount)
-    {
-        for (auto& wah : autoWahs)
-        {
-            wah.updateEnvAmount(newValue);
-        }
-    }
-    else if (parameterID == ParameterIDs::filterFreq)
-    {
-        for (auto& wah : autoWahs)
-        {
-            wah.updateFiltFreq(newValue);
-        }
-    }
-    else if (parameterID == ParameterIDs::filterRes)
-    {
-        for (auto& wah : autoWahs)
-        {
-            wah.updateFiltRes(newValue);
-        }
-    }
     if (parameterID == ParameterIDs::filterType)
     {
         for (auto& wah : autoWahs)

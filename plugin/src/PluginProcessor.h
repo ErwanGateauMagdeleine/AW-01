@@ -21,6 +21,8 @@
 #include "dsp/AutoWah.h"
 #include "ParameterIDs.h"
 
+namespace PluginDSP
+{
 enum class SmoothedParameter
 {
     envAttack,
@@ -30,6 +32,10 @@ enum class SmoothedParameter
     filterRes,
     count
 };
+
+using LinearSmoother =
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear>;
+}
 
 class AudioPluginAudioProcessor : public juce::AudioProcessor,
                                   public juce::AudioProcessorValueTreeState::Listener
@@ -75,10 +81,18 @@ private:
 
     void updateAllWahSettings();
     static constexpr int kMaxNumChannels = 2; /* At max, the plugin is stereo */
+    static constexpr float kSmoothingTime = 0.02f; /* 20ms smoothing. */
 
     autoWahSettings<float> wahSettings;
 
     std::array<AutoWah<float>, kMaxNumChannels> autoWahs;
+
+    using LinearSmoother = juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear>;
+    std::array<LinearSmoother, static_cast<size_t>(PluginDSP::SmoothedParameter::count)> smoothers;
+    PluginDSP::LinearSmoother& smootherFor(PluginDSP::SmoothedParameter parameter);
+
+    void updateSmoothedParametersTargetValue();
+    void updateSmoothedParameters();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AudioPluginAudioProcessor)
 };
