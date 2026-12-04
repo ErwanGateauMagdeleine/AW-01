@@ -40,7 +40,7 @@ AudioPluginAudioProcessor::AudioPluginAudioProcessor()
     parameters.addParameterListener("Envelope Follower Attack", this);
     parameters.addParameterListener("Envelope Follower Decay", this);
     parameters.addParameterListener("Envelope Follower Amount", this);
-    parameters.addParameterListener("Filter Renonance", this);
+    parameters.addParameterListener("Filter Resonance", this);
     parameters.addParameterListener("Filter Center Frequency", this);
     parameters.addParameterListener("Filter Type", this);
 }
@@ -249,8 +249,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout AudioPluginAudioProcessor::c
                                                            1000.0f
                                                           ));
 
-    layout.add(std::make_unique<juce::AudioParameterFloat>("Filter Renonance",
-                                                           "Filter Renonance",
+    layout.add(std::make_unique<juce::AudioParameterFloat>("Filter Resonance",
+                                                           "Filter Resonance",
                                                            juce::NormalisableRange<float>(0.1f, 5.0f, 0.01f, 0.5f),
                                                            0.7f
                                                           ));
@@ -271,7 +271,7 @@ void AudioPluginAudioProcessor::updateAllWahSettings()
     wahSettings.envDecay = parameters.getRawParameterValue("Envelope Follower Decay")->load();
     wahSettings.envAmnt = parameters.getRawParameterValue("Envelope Follower Amount")->load();
     wahSettings.filtFreq = parameters.getRawParameterValue("Filter Center Frequency")->load();
-    wahSettings.filtRes = parameters.getRawParameterValue("Filter Renonance")->load();
+    wahSettings.filtRes = parameters.getRawParameterValue("Filter Resonance")->load();
     wahSettings.filterType = static_cast<filters_t>(parameters.getRawParameterValue("Filter Type")->load());
 
     for (auto& wah : autoWahs)
@@ -312,7 +312,7 @@ void AudioPluginAudioProcessor::parameterChanged(const juce::String& parameterID
             wah.updateFiltFreq(newValue);
         }
     }
-    else if (parameterID == "Filter Renonance")
+    else if (parameterID == "Filter Resonance")
     {
         for (auto& wah : autoWahs)
         {

@@ -23,7 +23,7 @@ FilterComponent::FilterComponent(juce::AudioProcessorValueTreeState& parameters,
     resSlider("Res"),
     filterSelector(*parameters.getParameter("Filter Type")),
     freqAttachment(parameters, "Filter Center Frequency", freqSlider),
-    resAttachment(parameters, "Filter Renonance", resSlider),
+    resAttachment(parameters, "Filter Resonance", resSlider),
     screen(wah)
 {
     for (auto* s : { &freqSlider, &resSlider })

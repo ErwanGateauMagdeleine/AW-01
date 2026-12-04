@@ -38,8 +38,8 @@ TEST_CASE("Processor state saves and restores correctly", "[state]")
     processor.parameters.getParameter("Filter Center Frequency")->setValueNotifyingHost(0.8f);
     REQUIRE(processor.parameters.getParameter("Filter Center Frequency")->getValue() == Catch::Approx(0.8).margin(0.05f));
     
-    processor.parameters.getParameter("Filter Renonance")->setValueNotifyingHost(0.8f);
-    REQUIRE(processor.parameters.getParameter("Filter Renonance")->getValue() == Catch::Approx(0.8).margin(0.05f));
+    processor.parameters.getParameter("Filter Resonance")->setValueNotifyingHost(0.8f);
+    REQUIRE(processor.parameters.getParameter("Filter Resonance")->getValue() == Catch::Approx(0.8).margin(0.05f));
 
     /* Save the state */
     juce::MemoryBlock state;
@@ -59,8 +59,8 @@ TEST_CASE("Processor state saves and restores correctly", "[state]")
     processor.parameters.getParameter("Filter Center Frequency")->setValueNotifyingHost(0.1f);
     REQUIRE(processor.parameters.getParameter("Filter Center Frequency")->getValue() == Catch::Approx(0.1).margin(0.05f));
     
-    processor.parameters.getParameter("Filter Renonance")->setValueNotifyingHost(0.1f);
-    REQUIRE(processor.parameters.getParameter("Filter Renonance")->getValue() == Catch::Approx(0.1).margin(0.05f));
+    processor.parameters.getParameter("Filter Resonance")->setValueNotifyingHost(0.1f);
+    REQUIRE(processor.parameters.getParameter("Filter Resonance")->getValue() == Catch::Approx(0.1).margin(0.05f));
 
     /* Restore state */
     processor.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
@@ -70,7 +70,7 @@ TEST_CASE("Processor state saves and restores correctly", "[state]")
     REQUIRE(processor.parameters.getParameter("Envelope Follower Decay")->getValue() == Catch::Approx(0.8).margin(0.05f));
     REQUIRE(processor.parameters.getParameter("Envelope Follower Amount")->getValue() == Catch::Approx(0.8).margin(0.05f));
     REQUIRE(processor.parameters.getParameter("Filter Center Frequency")->getValue() == Catch::Approx(0.8).margin(0.05f));
-    REQUIRE(processor.parameters.getParameter("Filter Renonance")->getValue() == Catch::Approx(0.8).margin(0.05f));
+    REQUIRE(processor.parameters.getParameter("Filter Resonance")->getValue() == Catch::Approx(0.8).margin(0.05f));
 }
 
 TEST_CASE("Filter Selection Buttons are mutually exclusive at startup", "[params]")
