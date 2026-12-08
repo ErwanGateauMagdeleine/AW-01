@@ -210,6 +210,20 @@ void AudioPluginAudioProcessor::updateSmoothedParameters()
     }
 }
 
+void AudioPluginAudioProcessor::updateFilterType()
+{
+    const auto filterType = static_cast<filters_t>(static_cast<int>(parameters.getRawParameterValue(ParameterIDs::filterType)->load()));
+    
+    if(filterType != activeFilterType)
+    {
+        for (auto& wah : autoWahs)
+        {
+            wah.updateFilterType(filterType);
+        }
+    }
+
+}
+
 void AudioPluginAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                                               juce::MidiBuffer& midiMessages)
 {
@@ -218,6 +232,7 @@ void AudioPluginAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     juce::ScopedNoDenormals noDenormals;
 
     updateSmoothedParametersTargetValue();
+    updateFilterType();
 
     for (int i = 0; i < buffer.getNumSamples(); i++)
     {
@@ -342,19 +357,16 @@ void AudioPluginAudioProcessor::updateAllWahSettings()
     {
         wah.updateSettings(wahSettings);
     }
+
+    activeFilterType = wahSettings.filterType;
 }
 
 //==============================================================================
 
 void AudioPluginAudioProcessor::parameterChanged(const juce::String& parameterID, float newValue)
 {
-    if (parameterID == ParameterIDs::filterType)
-    {
-        for (auto& wah : autoWahs)
-        {
-            wah.updateFilterType((filters_t)newValue);
-        }
-    }
+    juce::ignoreUnused (parameterID);
+    juce::ignoreUnused (newValue);
 }
 
 AutoWah<float>& AudioPluginAudioProcessor::getWahFilter()

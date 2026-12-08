@@ -93,6 +93,9 @@ private:
 
     void updateSmoothedParametersTargetValue();
     void updateSmoothedParameters();
+    void updateFilterType();
+
+    filters_t activeFilterType { LPF };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AudioPluginAudioProcessor)
 };
