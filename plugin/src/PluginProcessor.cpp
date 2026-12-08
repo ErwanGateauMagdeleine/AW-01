@@ -55,13 +55,6 @@ AudioPluginAudioProcessor::AudioPluginAudioProcessor()
         AutoWah<float>(FILTER_MIN_FREQ, FILTER_MAX_FREQ),
         AutoWah<float>(FILTER_MIN_FREQ, FILTER_MAX_FREQ)}
 {
-    /* Add parameter listeners */
-    parameters.addParameterListener(ParameterIDs::envAttack, this);
-    parameters.addParameterListener(ParameterIDs::envDecay, this);
-    parameters.addParameterListener(ParameterIDs::envAmount, this);
-    parameters.addParameterListener(ParameterIDs::filterRes, this);
-    parameters.addParameterListener(ParameterIDs::filterFreq, this);
-    parameters.addParameterListener(ParameterIDs::filterType, this);
 }
 
 AudioPluginAudioProcessor::~AudioPluginAudioProcessor()
