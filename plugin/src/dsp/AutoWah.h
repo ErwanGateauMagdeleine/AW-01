@@ -129,6 +129,13 @@ public:
         wahFilt.setFilterType(filterType);
     }
 
+#if defined(DSP_UNIT_TESTS)
+    autoWahSettings<SampleType> getWahSettings()
+    {
+        return settings;
+    }
+#endif /* DSP_UNIT_TESTS */
+
 private:
     EnvelopeFollower<SampleType> envFollower;
     WahFilter<SampleType> wahFilt;
