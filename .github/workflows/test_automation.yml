@@ -68,10 +68,18 @@ jobs:
       - name: Generate Package
         run: cd build && cpack -C Release
 
-      - name: Download pluginVal
+      - name: Download pluginVal (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip" -OutFile pluginval.zip
+          Expand-Archive -LiteralPath pluginval.zip -DestinationPath .
+
+      - name: Download pluginVal (macOS)
+        if: runner.os == 'macOS'
         shell: bash
         run: |
-          curl -L "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_${{ runner.os }}.zip" -o pluginval.zip
+          curl -L "https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip" -o pluginval.zip
           unzip pluginval.zip
 
       - name: Test Package
