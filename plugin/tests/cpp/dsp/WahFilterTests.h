@@ -142,6 +142,27 @@ TEST_CASE("Band Pass Magnitude", "[wahfilter]")
 
 }
 
+TEST_CASE("Magnitude updates when parameters change without processing audio", "[wahfilter]")
+{
+    WahFilter<float> filter;
+    filter.prepare(SAMPLE_RATE);
+    filter.setFilterParameters(FREQ_CUTOFF, Q, LPF);
+
+    const auto originalMagnitude = filter.getMagnitudeFromFrequency(FREQ_CUTOFF);
+
+    filter.setCenterFrequency(2.0f * FREQ_CUTOFF);
+    const auto changedCutoffMagnitude = filter.getMagnitudeFromFrequency(FREQ_CUTOFF);
+    REQUIRE(changedCutoffMagnitude > originalMagnitude);
+
+    filter.setResonance(5.0f);
+    const auto changedResonanceMagnitude = filter.getMagnitudeFromFrequency(FREQ_CUTOFF);
+    REQUIRE(changedResonanceMagnitude != Approx(changedCutoffMagnitude).margin(0.01f));
+
+    filter.setFilterType(HPF);
+    const auto changedTypeMagnitude = filter.getMagnitudeFromFrequency(FREQ_CUTOFF);
+    REQUIRE(changedTypeMagnitude != Approx(changedResonanceMagnitude).margin(0.01f));
+}
+
 TEST_CASE("Low Pass Magnitude", "[wahfilter]")
 {
     WahFilter<float> filter;

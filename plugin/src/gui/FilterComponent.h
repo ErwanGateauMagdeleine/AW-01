@@ -23,10 +23,13 @@
 #include "ScreenComponent.h"
 #include "FilterTypeSelector.h"
 
+class AudioPluginAudioProcessor;
+
 class FilterComponent : public juce::Component
 {
 public:
-    FilterComponent(juce::AudioProcessorValueTreeState& state, AutoWah<float>& wah);
+    FilterComponent(juce::AudioProcessorValueTreeState& parameters,
+                    AudioPluginAudioProcessor& processor);
 
     void paint(juce::Graphics& g) override;
 

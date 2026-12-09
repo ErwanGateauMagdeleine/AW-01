@@ -17,9 +17,17 @@
 
 #pragma once
 
+#include <atomic>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "dsp/AutoWah.h"
 #include "ParameterIDs.h"
+
+struct FilterDisplayState
+{
+    float cutoff;
+    float resonance;
+    filters_t filterType;
+};
 
 namespace PluginDSP
 {
@@ -75,7 +83,12 @@ public:
     juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     juce::AudioProcessorValueTreeState parameters;
 
+    FilterDisplayState getFilterDisplayState() const noexcept;
+    double getDisplaySampleRate() const noexcept;
+
+#if defined(JUCE_UNIT_TESTS)
     AutoWah<float>& getWahFilter();
+#endif
 
 private:
 
@@ -94,6 +107,11 @@ private:
     void updateSmoothedParametersTargetValue();
     void updateSmoothedParameters();
     void updateFilterType();
+
+    std::atomic<float> displayCutoff { 1000.0f };
+    std::atomic<float> displayResonance { 0.7f };
+    std::atomic<int> displayFilterType { static_cast<int>(LPF) };
+    std::atomic<double> displaySampleRate { 0.0 };
 
     filters_t activeFilterType { LPF };
 

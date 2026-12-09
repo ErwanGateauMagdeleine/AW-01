@@ -55,10 +55,16 @@ AudioPluginAudioProcessor::AudioPluginAudioProcessor()
         AutoWah<float>(FILTER_MIN_FREQ, FILTER_MAX_FREQ),
         AutoWah<float>(FILTER_MIN_FREQ, FILTER_MAX_FREQ)}
 {
+    parameters.addParameterListener(ParameterIDs::filterFreq, this);
+    parameters.addParameterListener(ParameterIDs::filterRes, this);
+    parameters.addParameterListener(ParameterIDs::filterType, this);
 }
 
 AudioPluginAudioProcessor::~AudioPluginAudioProcessor()
 {
+    parameters.removeParameterListener(ParameterIDs::filterFreq, this);
+    parameters.removeParameterListener(ParameterIDs::filterRes, this);
+    parameters.removeParameterListener(ParameterIDs::filterType, this);
 }
 
 //==============================================================================
@@ -130,6 +136,7 @@ void AudioPluginAudioProcessor::changeProgramName (int index, const juce::String
 void AudioPluginAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     juce::ignoreUnused (samplesPerBlock);
+    displaySampleRate.store(sampleRate, std::memory_order_relaxed);
 
     for (auto& wah : autoWahs)
     {
@@ -213,6 +220,8 @@ void AudioPluginAudioProcessor::updateFilterType()
         {
             wah.updateFilterType(filterType);
         }
+
+        activeFilterType = filterType;
     }
 
 }
@@ -236,6 +245,14 @@ void AudioPluginAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
             auto inSample = buffer.getWritePointer(chan)[i];
             buffer.setSample(chan, i, autoWahs[static_cast<size_t>(chan)].process(inSample));
         }
+    }
+
+    if (buffer.getNumSamples() > 0)
+    {
+        const auto& wah = autoWahs[0];
+        displayCutoff.store(wah.getFilterFrequency(), std::memory_order_relaxed);
+        displayResonance.store(wah.getFilterResonance(), std::memory_order_relaxed);
+        displayFilterType.store(static_cast<int>(wah.getFilterType()), std::memory_order_relaxed);
     }
 }
 
@@ -351,6 +368,10 @@ void AudioPluginAudioProcessor::updateAllWahSettings()
         wah.updateSettings(wahSettings);
     }
 
+    displayCutoff.store(wahSettings.filtFreq, std::memory_order_relaxed);
+    displayResonance.store(wahSettings.filtRes, std::memory_order_relaxed);
+    displayFilterType.store(static_cast<int>(wahSettings.filterType), std::memory_order_relaxed);
+
     activeFilterType = wahSettings.filterType;
 }
 
@@ -358,11 +379,37 @@ void AudioPluginAudioProcessor::updateAllWahSettings()
 
 void AudioPluginAudioProcessor::parameterChanged(const juce::String& parameterID, float newValue)
 {
-    juce::ignoreUnused (parameterID);
-    juce::ignoreUnused (newValue);
+    if (parameterID == ParameterIDs::filterFreq)
+    {
+        displayCutoff.store(newValue, std::memory_order_relaxed);
+    }
+    else if (parameterID == ParameterIDs::filterRes)
+    {
+        displayResonance.store(newValue, std::memory_order_relaxed);
+    }
+    else if (parameterID == ParameterIDs::filterType)
+    {
+        displayFilterType.store(static_cast<int>(newValue), std::memory_order_relaxed);
+    }
 }
 
+FilterDisplayState AudioPluginAudioProcessor::getFilterDisplayState() const noexcept
+{
+    return {
+        displayCutoff.load(std::memory_order_relaxed),
+        displayResonance.load(std::memory_order_relaxed),
+        static_cast<filters_t>(displayFilterType.load(std::memory_order_relaxed))
+    };
+}
+
+double AudioPluginAudioProcessor::getDisplaySampleRate() const noexcept
+{
+    return displaySampleRate.load(std::memory_order_relaxed);
+}
+
+#if defined(JUCE_UNIT_TESTS)
 AutoWah<float>& AudioPluginAudioProcessor::getWahFilter()
 {
     return autoWahs[0];
 }
+#endif

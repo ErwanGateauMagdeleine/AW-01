@@ -19,8 +19,8 @@
 #include "colourScheme.h"
 #include "customLookAndFeel.h"
 
-ScreenComponent::ScreenComponent(AutoWah<float>& leftWah)
-    : curveDisplay(leftWah, dBMin, dBMax, freqMin, freqMax, cornerSize)
+ScreenComponent::ScreenComponent(AudioPluginAudioProcessor& processor)
+    : curveDisplay(processor, dBMin, dBMax, freqMin, freqMax, cornerSize)
 {
     addAndMakeVisible(curveDisplay);
 }

@@ -23,7 +23,7 @@
 AudioPluginAudioProcessorEditor::AudioPluginAudioProcessorEditor (AudioPluginAudioProcessor& p)
     : AudioProcessorEditor (&p), processorRef (p),
       envelopeComponent(processorRef.parameters),
-      filterComponent(processorRef.parameters, processorRef.getWahFilter())
+      filterComponent(processorRef.parameters, processorRef)
 {
     setLookAndFeel(&lnf);
 

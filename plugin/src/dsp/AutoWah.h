@@ -77,6 +77,7 @@ public:
         wahFilt.setFilterParameters(settings.filtFreq,
                                     settings.filtRes,
                                     settings.filterType);
+        filterFrequency = settings.filtFreq;
     }
 
     void updateEnvAttack(SampleType newAttack)
@@ -108,9 +109,19 @@ public:
         wahFilt.setResonance(settings.filtRes);
     }
 
-    SampleType getFilterFrequency()
+    SampleType getFilterFrequency() const
     {
         return filterFrequency;
+    }
+
+    SampleType getFilterResonance() const
+    {
+        return settings.filtRes;
+    }
+
+    filters_t getFilterType() const
+    {
+        return settings.filterType;
     }
 
     SampleType getMagnitudeFromFrequency(SampleType frequency)

@@ -19,14 +19,16 @@
 #include "colourScheme.h"
 #include "customLookAndFeel.h"
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "../PluginProcessor.h"
+#include <juce_core/juce_core.h>
 
-FilterCurveDisplay::FilterCurveDisplay(AutoWah<float>& initWah,
+FilterCurveDisplay::FilterCurveDisplay(AudioPluginAudioProcessor& processorRef,
                                        float nDbMin,
                                        float nDbMax,
                                        float nFreqMin,
                                        float nFreqMax,
-                                       float cSize)
-    : wah(initWah)
+                                       float cSize) :
+    processor(processorRef)
 {
     dbMin = nDbMin;
     dbMax = nDbMax;
@@ -34,12 +36,43 @@ FilterCurveDisplay::FilterCurveDisplay(AutoWah<float>& initWah,
     freqMax = nFreqMax;
     cornerSize = cSize;
 
+    filter.prepare(displaySampleRate);
+    updateFilterParameters();
     startTimerHz(30);
 }
 
 void FilterCurveDisplay::timerCallback()
 {
+    const auto sampleRate = processor.getDisplaySampleRate();
+
+    if (sampleRate > 0.0 && ! juce::approximatelyEqual(sampleRate, displaySampleRate))
+    {
+        filter.prepare(sampleRate);
+        displaySampleRate = sampleRate;
+        hasDisplayParameters = false;
+    }
+
+    updateFilterParameters();
     repaint();
+}
+
+void FilterCurveDisplay::updateFilterParameters()
+{
+    const auto state = processor.getFilterDisplayState();
+
+    if (!hasDisplayParameters
+        || ! juce::approximatelyEqual(state.cutoff, lastCutoff)
+        || ! juce::approximatelyEqual(state.resonance, lastResonance)
+        || ! juce::approximatelyEqual(state.filterType, lastFilterType))
+    {
+        filter.setFilterParameters(state.cutoff, state.resonance, state.filterType);
+        filter.updateCoefficients();
+
+        lastCutoff = state.cutoff;
+        lastResonance = state.resonance;
+        lastFilterType = state.filterType;
+        hasDisplayParameters = true;
+    }
 }
 
 void FilterCurveDisplay::paint(juce::Graphics& g)
@@ -56,7 +89,7 @@ void FilterCurveDisplay::paint(juce::Graphics& g)
         float normalized = static_cast<float>(x) / static_cast<float>(width);
         float freq = freqMin * std::pow(freqMax / freqMin, normalized);
 
-        float magnitude = wah.getMagnitudeFromFrequency(freq);
+        float magnitude = filter.getMagnitudeFromFrequency(freq);
 
         float dB = 20.0f * std::log10(std::max(magnitude, 1e-6f));
 
