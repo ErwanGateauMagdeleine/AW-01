@@ -38,8 +38,7 @@ typedef enum filters
 {
     LPF,
     BPF,
-    HPF,
-    NUM_FILTERS
+    HPF
 } filters_t;
 
 /** Enumeration of the filter state */
@@ -72,16 +71,19 @@ public:
     void setCenterFrequency(SampleType newCenterFrequency)
     {
         centerFrequency = newCenterFrequency;
+        coefficientsNeedUpdate = true;
     }
 
     void setResonance(SampleType newResonance)
     {
         resonance = newResonance;
+        coefficientsNeedUpdate = true;
     }
 
     void setFilterType(filters_t newFilterType)
     {
         filterType = newFilterType;
+        coefficientsNeedUpdate = true;
     }
 
     void setFilterParameters(SampleType newCenterFrequency,
@@ -91,6 +93,7 @@ public:
         centerFrequency = newCenterFrequency;
         resonance = newResonance;
         filterType = newFilterType;
+        coefficientsNeedUpdate = true;
     }
 
     //==============================================================================
@@ -99,8 +102,17 @@ public:
     {
         sampleRate = newSampleRate;
         omegaConst = static_cast<SampleType>(2.0) * std::numbers::pi_v<SampleType> / static_cast<SampleType>(sampleRate);
+        coefficientsNeedUpdate = true;
 
         reset();
+    }
+
+    void updateCoefficients()
+    {
+        if (coefficientsNeedUpdate)
+        {
+            computeCoefficients();
+        }
     }
 
     /** Reset the internal state of the wah filter */
@@ -137,6 +149,8 @@ public:
 
     SampleType getMagnitudeFromFrequency(SampleType frequency)
     {
+        updateCoefficients();
+
         constexpr std::complex<SampleType> j (0, 1);
         std::complex<SampleType> numerator = 0.0;
         std::complex<SampleType> denominator = 1.0;
@@ -217,6 +231,8 @@ private:
                 break;
             }
         }
+
+        coefficientsNeedUpdate = false;
     }
 
     double sampleRate;
@@ -227,4 +243,5 @@ private:
     SampleType omegaConst;
     SampleType coeffs[NUM_COEFFS];
     SampleType stateArray[NUM_STATES];
+    bool coefficientsNeedUpdate { true };
 };

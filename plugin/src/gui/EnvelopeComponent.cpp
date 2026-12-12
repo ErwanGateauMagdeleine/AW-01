@@ -16,15 +16,16 @@
 */
 
 #include "EnvelopeComponent.h"
+#include "../ParameterIDs.h"
 #include "colourScheme.h"
 
 EnvelopeComponent::EnvelopeComponent(juce::AudioProcessorValueTreeState& parameters) :
     attackSlider("Attack"),
     decaySlider("Decay"),
     amountSlider("Amount"),
-    attackAttachment(parameters, "Envelope Follower Attack", attackSlider),
-    decayAttachment(parameters, "Envelope Follower Decay", decaySlider),
-    amountAttachment(parameters, "Envelope Follower Amount", amountSlider)
+    attackAttachment(parameters, ParameterIDs::envAttack, attackSlider),
+    decayAttachment(parameters, ParameterIDs::envDecay, decaySlider),
+    amountAttachment(parameters, ParameterIDs::envAmount, amountSlider)
 {
     for (auto* s : { &attackSlider, &decaySlider, &amountSlider })
     {

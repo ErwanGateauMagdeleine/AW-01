@@ -17,8 +17,33 @@
 
 #pragma once
 
+#include <atomic>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "dsp/AutoWah.h"
+#include "ParameterIDs.h"
+
+struct FilterDisplayState
+{
+    float cutoff;
+    float resonance;
+    filters_t filterType;
+};
+
+namespace PluginDSP
+{
+enum class SmoothedParameter
+{
+    envAttack,
+    envDecay,
+    envAmount,
+    filterFreq,
+    filterRes,
+    count
+};
+
+using LinearSmoother =
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear>;
+}
 
 class AudioPluginAudioProcessor : public juce::AudioProcessor,
                                   public juce::AudioProcessorValueTreeState::Listener
@@ -58,14 +83,37 @@ public:
     juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     juce::AudioProcessorValueTreeState parameters;
 
+    FilterDisplayState getFilterDisplayState() const noexcept;
+    double getDisplaySampleRate() const noexcept;
+
+#if defined(JUCE_UNIT_TESTS)
     AutoWah<float>& getWahFilter();
+#endif
 
 private:
 
     void updateAllWahSettings();
+    static constexpr int kMaxNumChannels = 2; /* At max, the plugin is stereo */
+    static constexpr float kSmoothingTime = 0.02f; /* 20ms smoothing. */
 
     autoWahSettings<float> wahSettings;
-    AutoWah<float> leftWah, rightWah;
+
+    std::array<AutoWah<float>, kMaxNumChannels> autoWahs;
+
+    using LinearSmoother = juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear>;
+    std::array<LinearSmoother, static_cast<size_t>(PluginDSP::SmoothedParameter::count)> smoothers;
+    PluginDSP::LinearSmoother& smootherFor(PluginDSP::SmoothedParameter parameter);
+
+    void updateSmoothedParametersTargetValue();
+    void updateSmoothedParameters();
+    void updateFilterType();
+
+    std::atomic<float> displayCutoff { 1000.0f };
+    std::atomic<float> displayResonance { 0.7f };
+    std::atomic<int> displayFilterType { static_cast<int>(LPF) };
+    std::atomic<double> displaySampleRate { 0.0 };
+
+    filters_t activeFilterType { LPF };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AudioPluginAudioProcessor)
 };

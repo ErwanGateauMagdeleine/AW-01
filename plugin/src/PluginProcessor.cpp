@@ -21,6 +21,25 @@
 #define FILTER_MIN_FREQ (50.0f)
 #define FILTER_MAX_FREQ (15000.0f)
 
+struct SmoothedParameterBinding
+{
+    const char* id;
+    PluginDSP::SmoothedParameter smoother;
+    void (*apply)(AutoWah<float>&, float);
+};
+
+constexpr std::array<SmoothedParameterBinding, static_cast<size_t>(PluginDSP::SmoothedParameter::count)> smoothedBindings {{
+        { ParameterIDs::envAttack, PluginDSP::SmoothedParameter::envAttack, [](AutoWah<float>& wah, float v) { wah.updateEnvAttack(v); }},
+        { ParameterIDs::envDecay, PluginDSP::SmoothedParameter::envDecay, [](AutoWah<float>& wah, float v) { wah.updateEnvDecay(v); } },
+        { ParameterIDs::envAmount, PluginDSP::SmoothedParameter::envAmount, [](AutoWah<float>& wah, float v) { wah.updateEnvAmount(v); } },
+        { ParameterIDs::filterFreq, PluginDSP::SmoothedParameter::filterFreq, [](AutoWah<float>& wah, float v) { wah.updateFiltFreq(v); } },
+        { ParameterIDs::filterRes, PluginDSP::SmoothedParameter::filterRes, [](AutoWah<float>& wah, float v) { wah.updateFiltRes(v); } }}};
+
+PluginDSP::LinearSmoother& AudioPluginAudioProcessor::smootherFor(PluginDSP::SmoothedParameter parameter)
+{
+    return smoothers[static_cast<std::size_t>(parameter)];
+}
+
 //==============================================================================
 AudioPluginAudioProcessor::AudioPluginAudioProcessor()
      : AudioProcessor (BusesProperties()
@@ -32,20 +51,20 @@ AudioPluginAudioProcessor::AudioPluginAudioProcessor()
                      #endif
                        ),
        parameters(*this, nullptr, "parameters", createParameterLayout()),
-       leftWah(FILTER_MIN_FREQ, FILTER_MAX_FREQ),
-       rightWah(FILTER_MIN_FREQ, FILTER_MAX_FREQ)
+       autoWahs {
+        AutoWah<float>(FILTER_MIN_FREQ, FILTER_MAX_FREQ),
+        AutoWah<float>(FILTER_MIN_FREQ, FILTER_MAX_FREQ)}
 {
-    /* Add parameter listeners */
-    parameters.addParameterListener("Envelope Follower Attack", this);
-    parameters.addParameterListener("Envelope Follower Decay", this);
-    parameters.addParameterListener("Envelope Follower Amount", this);
-    parameters.addParameterListener("Filter Renonance", this);
-    parameters.addParameterListener("Filter Center Frequency", this);
-    parameters.addParameterListener("Filter Type", this);
+    parameters.addParameterListener(ParameterIDs::filterFreq, this);
+    parameters.addParameterListener(ParameterIDs::filterRes, this);
+    parameters.addParameterListener(ParameterIDs::filterType, this);
 }
 
 AudioPluginAudioProcessor::~AudioPluginAudioProcessor()
 {
+    parameters.removeParameterListener(ParameterIDs::filterFreq, this);
+    parameters.removeParameterListener(ParameterIDs::filterRes, this);
+    parameters.removeParameterListener(ParameterIDs::filterType, this);
 }
 
 //==============================================================================
@@ -117,13 +136,20 @@ void AudioPluginAudioProcessor::changeProgramName (int index, const juce::String
 void AudioPluginAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     juce::ignoreUnused (samplesPerBlock);
+    displaySampleRate.store(sampleRate, std::memory_order_relaxed);
 
-    /* Prepare the L & R autowah objects */
-    leftWah.prepare(sampleRate);
-    rightWah.prepare(sampleRate);
+    for (auto& wah : autoWahs)
+    {
+        wah.prepare(sampleRate);
+    }
 
     /* Update initial autowah settings */
     updateAllWahSettings();
+
+    for (auto& smoother : smoothers)
+    {
+        smoother.reset(sampleRate, kSmoothingTime);
+    }
 }
 
 void AudioPluginAudioProcessor::releaseResources()
@@ -150,8 +176,54 @@ bool AudioPluginAudioProcessor::isBusesLayoutSupported (const BusesLayout& layou
         return false;
    #endif
 
+   if (layouts.getMainInputChannels() != layouts.getMainOutputChannels())
+        return false;
+
     return true;
   #endif
+}
+
+void AudioPluginAudioProcessor::updateSmoothedParametersTargetValue()
+{
+    for (auto& binding : smoothedBindings)
+    {
+        const auto value = parameters.getRawParameterValue(binding.id)->load();
+        auto& smoother = smootherFor(binding.smoother);
+        smoother.setTargetValue(value);
+    }
+}
+
+void AudioPluginAudioProcessor::updateSmoothedParameters()
+{
+    for (auto& binding : smoothedBindings)
+    {
+        auto& smoother = smootherFor(binding.smoother);
+
+        if (smoother.isSmoothing())
+        {
+            auto val = smoother.getNextValue();
+            for (auto& wah : autoWahs)
+            {
+                binding.apply(wah, val);
+            }
+        }
+    }
+}
+
+void AudioPluginAudioProcessor::updateFilterType()
+{
+    const auto filterType = static_cast<filters_t>(static_cast<int>(parameters.getRawParameterValue(ParameterIDs::filterType)->load()));
+    
+    if(filterType != activeFilterType)
+    {
+        for (auto& wah : autoWahs)
+        {
+            wah.updateFilterType(filterType);
+        }
+
+        activeFilterType = filterType;
+    }
+
 }
 
 void AudioPluginAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
@@ -160,31 +232,27 @@ void AudioPluginAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     juce::ignoreUnused (midiMessages);
 
     juce::ScopedNoDenormals noDenormals;
-    auto totalNumInputChannels  = getTotalNumInputChannels();
-    auto totalNumOutputChannels = getTotalNumOutputChannels();
 
-    // In case we have more outputs than inputs, this code clears any output
-    // channels that didn't contain input data, (because these aren't
-    // guaranteed to be empty - they may contain garbage).
-    // This is here to avoid people getting screaming feedback
-    // when they first compile a plugin, but obviously you don't need to keep
-    // this code if your algorithm always overwrites all the output channels.
-    for (auto i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
-        buffer.clear (i, 0, buffer.getNumSamples());
+    updateSmoothedParametersTargetValue();
+    updateFilterType();
 
-    /* Obtain The Left And Right Audio Data Pointers. In the case of mono, only the
-       left channel is going to be playing. It is expected that the host is calling
-       the prepareToPlay function when changing the bus layout. */
-    float* leftChannel = buffer.getWritePointer(0);
-    float* rightChannel = (buffer.getNumChannels() > 1) ? buffer.getWritePointer(1) : nullptr;
-
-    for (int i = 0;i < buffer.getNumSamples();i++)
+    for (int i = 0; i < buffer.getNumSamples(); i++)
     {
-        buffer.setSample(0, i, leftWah.process(leftChannel[i]));
-        if (rightChannel != nullptr)
+        updateSmoothedParameters();
+
+        for (int chan = 0; chan < buffer.getNumChannels(); chan++)
         {
-            buffer.setSample(1, i, rightWah.process(rightChannel[i]));
+            auto inSample = buffer.getWritePointer(chan)[i];
+            buffer.setSample(chan, i, autoWahs[static_cast<size_t>(chan)].process(inSample));
         }
+    }
+
+    if (buffer.getNumSamples() > 0)
+    {
+        const auto& wah = autoWahs[0];
+        displayCutoff.store(wah.getFilterFrequency(), std::memory_order_relaxed);
+        displayResonance.store(wah.getFilterResonance(), std::memory_order_relaxed);
+        displayFilterType.store(static_cast<int>(wah.getFilterType()), std::memory_order_relaxed);
     }
 }
 
@@ -231,20 +299,20 @@ juce::AudioProcessorValueTreeState::ParameterLayout AudioPluginAudioProcessor::c
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
 
     /* Envelope follower parameters */
-    layout.add(std::make_unique<juce::AudioParameterFloat>("Envelope Follower Attack",
-                                                           "Envelope Follower Attack",
+    layout.add(std::make_unique<juce::AudioParameterFloat>(ParameterIDs::envAttack,
+                                                           ParameterIDs::envAttack,
                                                            juce::NormalisableRange<float>(0.1f, 5000.0f, 0.1f, 0.5f),
                                                            100.0f
                                                           ));
 
-    layout.add(std::make_unique<juce::AudioParameterFloat>("Envelope Follower Decay",
-                                                           "Envelope Follower Decay",
+    layout.add(std::make_unique<juce::AudioParameterFloat>(ParameterIDs::envDecay,
+                                                           ParameterIDs::envDecay,
                                                            juce::NormalisableRange<float>(10.0f, 2000.0f, 0.1f, 0.5f),
                                                            500.0f
                                                           ));
 
-    layout.add(std::make_unique<juce::AudioParameterFloat>("Envelope Follower Amount",
-                                                           "Envelope Follower Amount",
+    layout.add(std::make_unique<juce::AudioParameterFloat>(ParameterIDs::envAmount,
+                                                           ParameterIDs::envAmount,
                                                            /* Ensure that the skewing amount is in the middle. */
                                                            []{
                                                                juce::NormalisableRange<float> r(-20.0f, 20.0f, 1.0f);
@@ -255,20 +323,20 @@ juce::AudioProcessorValueTreeState::ParameterLayout AudioPluginAudioProcessor::c
                                                           ));
 
     /* Filter parameters */
-    layout.add(std::make_unique<juce::AudioParameterFloat>("Filter Center Frequency",
-                                                           "Filter Center Frequency",
+    layout.add(std::make_unique<juce::AudioParameterFloat>(ParameterIDs::filterFreq,
+                                                           ParameterIDs::filterFreq,
                                                            juce::NormalisableRange<float>(FILTER_MIN_FREQ, FILTER_MAX_FREQ, 1.0f, 0.5f),
                                                            1000.0f
                                                           ));
 
-    layout.add(std::make_unique<juce::AudioParameterFloat>("Filter Renonance",
-                                                           "Filter Renonance",
+    layout.add(std::make_unique<juce::AudioParameterFloat>(ParameterIDs::filterRes,
+                                                           ParameterIDs::filterRes,
                                                            juce::NormalisableRange<float>(0.1f, 5.0f, 0.01f, 0.5f),
                                                            0.7f
                                                           ));
 
-    layout.add(std::make_unique<juce::AudioParameterFloat>("Filter Type",
-                                                           "Filter Type",
+    layout.add(std::make_unique<juce::AudioParameterFloat>(ParameterIDs::filterType,
+                                                           ParameterIDs::filterType,
                                                            juce::NormalisableRange<float>(0.0f, 2.0f),
                                                            0.0f
                                                           ));
@@ -279,54 +347,69 @@ juce::AudioProcessorValueTreeState::ParameterLayout AudioPluginAudioProcessor::c
 //==============================================================================
 void AudioPluginAudioProcessor::updateAllWahSettings()
 {
-    wahSettings.envAttack = parameters.getRawParameterValue("Envelope Follower Attack")->load();
-    wahSettings.envDecay = parameters.getRawParameterValue("Envelope Follower Decay")->load();
-    wahSettings.envAmnt = parameters.getRawParameterValue("Envelope Follower Amount")->load();
-    wahSettings.filtFreq = parameters.getRawParameterValue("Filter Center Frequency")->load();
-    wahSettings.filtRes = parameters.getRawParameterValue("Filter Renonance")->load();
-    wahSettings.filterType = static_cast<filters_t>(parameters.getRawParameterValue("Filter Type")->load());
+    const auto initialiseSmoother = [this](PluginDSP::SmoothedParameter parameter, const char* id)
+    {
+        const auto value = parameters.getRawParameterValue(id)->load();
+        auto& smoother = smootherFor(parameter);
+        smoother.setCurrentAndTargetValue(value);
 
-    leftWah.updateSettings(wahSettings);
-    rightWah.updateSettings(wahSettings);
+        return smoother.getCurrentValue();
+    };
+
+    wahSettings.envAttack = initialiseSmoother(PluginDSP::SmoothedParameter::envAttack, ParameterIDs::envAttack);
+    wahSettings.envDecay = initialiseSmoother(PluginDSP::SmoothedParameter::envDecay, ParameterIDs::envDecay);
+    wahSettings.envAmnt = initialiseSmoother(PluginDSP::SmoothedParameter::envAmount, ParameterIDs::envAmount);
+    wahSettings.filtFreq = initialiseSmoother(PluginDSP::SmoothedParameter::filterFreq, ParameterIDs::filterFreq);
+    wahSettings.filtRes = initialiseSmoother(PluginDSP::SmoothedParameter::filterRes, ParameterIDs::filterRes);
+    wahSettings.filterType = static_cast<filters_t>(parameters.getRawParameterValue(ParameterIDs::filterType)->load());
+
+    for (auto& wah : autoWahs)
+    {
+        wah.updateSettings(wahSettings);
+    }
+
+    displayCutoff.store(wahSettings.filtFreq, std::memory_order_relaxed);
+    displayResonance.store(wahSettings.filtRes, std::memory_order_relaxed);
+    displayFilterType.store(static_cast<int>(wahSettings.filterType), std::memory_order_relaxed);
+
+    activeFilterType = wahSettings.filterType;
 }
 
 //==============================================================================
 
 void AudioPluginAudioProcessor::parameterChanged(const juce::String& parameterID, float newValue)
 {
-    if (parameterID == "Envelope Follower Attack")
+    if (parameterID == ParameterIDs::filterFreq)
     {
-        leftWah.updateEnvAttack(newValue);
-        rightWah.updateEnvAttack(newValue);
+        displayCutoff.store(newValue, std::memory_order_relaxed);
     }
-    else if (parameterID == "Envelope Follower Decay")
+    else if (parameterID == ParameterIDs::filterRes)
     {
-        leftWah.updateEnvDecay(newValue);
-        rightWah.updateEnvDecay(newValue);
+        displayResonance.store(newValue, std::memory_order_relaxed);
     }
-    else if (parameterID == "Envelope Follower Amount")
+    else if (parameterID == ParameterIDs::filterType)
     {
-        leftWah.updateEnvAmount(newValue);
-        rightWah.updateEnvAmount(newValue);
-    }
-    else if (parameterID == "Filter Center Frequency")
-    {
-        leftWah.updateFiltFreq(newValue);
-        rightWah.updateFiltFreq(newValue);
-    }
-    else if (parameterID == "Filter Renonance")
-    {
-        leftWah.updateFiltRes(newValue);
-        rightWah.updateFiltRes(newValue);
-    }
-    if (parameterID == "Filter Type")
-    {
-        leftWah.updateFilterType((filters_t)newValue);
-        rightWah.updateFilterType((filters_t)newValue);
+        displayFilterType.store(static_cast<int>(newValue), std::memory_order_relaxed);
     }
 }
 
+FilterDisplayState AudioPluginAudioProcessor::getFilterDisplayState() const noexcept
+{
+    return {
+        displayCutoff.load(std::memory_order_relaxed),
+        displayResonance.load(std::memory_order_relaxed),
+        static_cast<filters_t>(displayFilterType.load(std::memory_order_relaxed))
+    };
+}
+
+double AudioPluginAudioProcessor::getDisplaySampleRate() const noexcept
+{
+    return displaySampleRate.load(std::memory_order_relaxed);
+}
+
+#if defined(JUCE_UNIT_TESTS)
 AutoWah<float>& AudioPluginAudioProcessor::getWahFilter()
 {
-    return leftWah;
+    return autoWahs[0];
 }
+#endif

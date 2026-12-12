@@ -19,8 +19,8 @@
 #include "colourScheme.h"
 #include "customLookAndFeel.h"
 
-ScreenComponent::ScreenComponent(AutoWah<float>& leftWah)
-    : curveDisplay(leftWah, dBMin, dBMax, freqMin, freqMax, cornerSize)
+ScreenComponent::ScreenComponent(AudioPluginAudioProcessor& processor)
+    : curveDisplay(processor, dBMin, dBMax, freqMin, freqMax, cornerSize)
 {
     addAndMakeVisible(curveDisplay);
 }
@@ -48,8 +48,8 @@ void ScreenComponent::drawScreenBoundaries(juce::Graphics& g)
 
 void ScreenComponent::drawScreenBackground(juce::Graphics& g)
 {
-    float cx = getWidth() / 2.0f;
-    float cy = getHeight() / 2.0f;
+    float cx = static_cast<float>(getWidth()) / 2.0f;
+    float cy = static_cast<float>(getHeight()) / 2.0f;
     float radius = std::sqrt(cx * cx + cy * cy);
 
     g.setColour(findColour(colourScheme::screenBackgroundColourId));

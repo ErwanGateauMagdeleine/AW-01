@@ -25,6 +25,7 @@ add_executable(juce_pluginTests
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../src/gui/ScreenComponent.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../src/gui/FilterCurveDisplay.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../src/gui/FilterTypeSelector.cpp
+    ParameterSmoothingTest.h
 )
 
 target_compile_features(juce_pluginTests PRIVATE cxx_std_20)
@@ -41,8 +42,11 @@ target_include_directories(juce_pluginTests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../JUCE/modules
 )
 
+set_property(TARGET juce_pluginTests PROPERTY COMPILE_WARNING_AS_ERROR ON)
+
 target_compile_definitions(juce_pluginTests PRIVATE
     JUCE_UNIT_TESTS=1
+    DSP_UNIT_TESTS=1
     JucePlugin_Name="TEST"
 )
 

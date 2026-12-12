@@ -50,6 +50,7 @@ juce_generate_juce_header("${PROJECT_NAME}")
 set(SourceFiles
     PluginEditor.h
     PluginProcessor.h
+    ParameterIDs.h
     PluginEditor.cpp
     PluginProcessor.cpp
     gui/customLookAndFeel.h
@@ -93,6 +94,8 @@ juce_add_binary_data(
     SOURCES
     gui/Orbitron-Regular.ttf
 )
+
+set_property(TARGET "${PROJECT_NAME}" PROPERTY COMPILE_WARNING_AS_ERROR ON)
 
 target_link_libraries("${PROJECT_NAME}"
     PRIVATE

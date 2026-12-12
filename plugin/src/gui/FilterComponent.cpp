@@ -16,15 +16,17 @@
 */
 
 #include "FilterComponent.h"
+#include "../ParameterIDs.h"
 #include "colourScheme.h"
 
-FilterComponent::FilterComponent(juce::AudioProcessorValueTreeState& parameters, AutoWah<float>& wah) :
+FilterComponent::FilterComponent(juce::AudioProcessorValueTreeState& parameters,
+                                 AudioPluginAudioProcessor& processor) :
     freqSlider("Cutoff"),
     resSlider("Res"),
-    freqAttachment(parameters, "Filter Center Frequency", freqSlider),
-    resAttachment(parameters, "Filter Renonance", resSlider),
-    screen(wah),
-    filterSelector(*parameters.getParameter("Filter Type"))
+    filterSelector(*parameters.getParameter(ParameterIDs::filterType)),
+    freqAttachment(parameters, ParameterIDs::filterFreq, freqSlider),
+    resAttachment(parameters, ParameterIDs::filterRes, resSlider),
+    screen(processor)
 {
     for (auto* s : { &freqSlider, &resSlider })
     {

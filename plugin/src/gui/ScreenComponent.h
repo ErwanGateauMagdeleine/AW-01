@@ -20,10 +20,12 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "FilterCurveDisplay.h"
 
+class AudioPluginAudioProcessor;
+
 class ScreenComponent : public juce::Component
 {
 public:
-    ScreenComponent(AutoWah<float>& leftWah);
+    ScreenComponent(AudioPluginAudioProcessor& processor);
 
     void paint(juce::Graphics& g) override;
 

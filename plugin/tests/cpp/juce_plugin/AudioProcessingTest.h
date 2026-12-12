@@ -19,6 +19,7 @@
 #include <numbers>
 #include <span>
 #include "PluginProcessor.h"
+#include "ParameterIDs.h"
 
 static juce::AudioBuffer<float> monoToStereo(const std::vector<float>& mono)
 {
@@ -44,7 +45,7 @@ TEST_CASE("Matching outputs", "[process]")
     constexpr float frequency  = 440.0f;
     juce::MidiBuffer midi;
 
-    REQUIRE(numSamples % samplesPerBlock == 0);
+    REQUIRE(numSamples % samplesPerBlock == 0); 
 
     AudioPluginAudioProcessor processor;
     AutoWah<float> autoWah(50.0f, 15000.0f);
@@ -54,11 +55,11 @@ TEST_CASE("Matching outputs", "[process]")
     std::vector<float> PluginChannel0Output(numSamples);
     std::vector<float> PluginChannel1Output(numSamples);
 
+    auto * param = processor.parameters.getParameter(ParameterIDs::envAmount);
+    param->setValueNotifyingHost(param->convertTo0to1(5.0f));
+
     /* Initialize the Plugin Processor */
     processor.prepareToPlay(sampleRate, samplesPerBlock);
-
-    auto * param = processor.parameters.getParameter("Envelope Follower Amount");
-    param->setValueNotifyingHost(param->convertTo0to1(5.0f));
 
     /* Initialize the AutoWah */
     autoWahSettings<float> settings
@@ -70,6 +71,7 @@ TEST_CASE("Matching outputs", "[process]")
         1000.0,  /* filtCutoff */
         0.7f,   /* filtRes */
     };
+
     autoWah.prepare(sampleRate);
     autoWah.updateSettings(settings);
 

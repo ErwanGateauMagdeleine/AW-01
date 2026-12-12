@@ -18,13 +18,15 @@
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
-#include "../dsp/AutoWah.h"
+#include "../dsp/WahFilter.h"
+
+class AudioPluginAudioProcessor;
 
 class FilterCurveDisplay : public juce::Component,
                            public juce::Timer
 {
 public:
-    FilterCurveDisplay(AutoWah<float>& initWah,
+    FilterCurveDisplay(AudioPluginAudioProcessor& processorRef,
                        float dbMin,
                        float dbMax,
                        float freqMin,
@@ -33,8 +35,17 @@ public:
 
     void timerCallback() override;
     void paint(juce::Graphics& g) override;
+
 private:
-    AutoWah<float>& wah;
+    void updateFilterParameters();
+
+    AudioPluginAudioProcessor& processor;
+    double displaySampleRate = 48000.0;
+    WahFilter<float> filter;
+    float lastCutoff = 0.0f;
+    float lastResonance = 0.0f;
+    filters_t lastFilterType = LPF;
+    bool hasDisplayParameters = false;
 
     float dbMin, dbMax, freqMin, freqMax;
 
